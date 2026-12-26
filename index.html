@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teklif Hazırla</title>
+  <link rel="icon" href="data:,">
+  <meta name="description" content="Serbest çalışanlar için KDV'li fiyat teklifi hazırlayıp PDF olarak kaydetme aracı.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap&subset=latin-ext">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body data-tab="edit">
+  <header class="topbar">
+    <h1>Teklif Hazırla</h1>
+    <div class="actions">
+      <button type="button" id="new-quote">Yeni teklif</button>
+      <button type="button" id="try-sample">Örnekle dene</button>
+      <button type="button" id="print" class="primary">PDF olarak kaydet</button>
+    </div>
+    <div class="tabs">
+      <button type="button" data-tab-button="edit" aria-pressed="true">Düzenle</button>
+      <button type="button" data-tab-button="preview" aria-pressed="false">Önizle</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <form id="quote-form" class="panel" novalidate autocomplete="off">
+      <p id="intro">Gönderen, müşteri ve satır bilgilerini yazın; teklif kâğıtta anında oluşur. Önce görmek isterseniz "Örnekle dene" düğmesine basın.</p>
+      <p id="save-warning" class="error" role="alert" hidden>Tarayıcıya kaydedilemedi (depolama dolu ya da kapalı). Sayfayı kapatmadan PDF alın.</p>
+
+      <div id="undo" role="status" hidden>
+        <span id="undo-text"></span>
+        <button type="button" id="undo-button">Geri al</button>
+      </div>
+
+      <details>
+        <summary>Kayıtlı teklifler (<span id="list-count">0</span>)</summary>
+        <ul id="quote-list"></ul>
+      </details>
+
+      <section>
+        <h2>Gönderen</h2>
+        <label>Ad ya da unvan <input data-field="sender.name"></label>
+        <div class="grid">
+          <label>E-posta <input type="email" data-field="sender.email"></label>
+          <label>Telefon <input type="tel" data-field="sender.phone"></label>
+        </div>
+        <label>Logo (isteğe bağlı; PNG, JPG ya da WebP, en çok 500 KB)
+          <input type="file" id="logo" accept="image/png,image/jpeg,image/webp">
+        </label>
+        <p id="logo-error" class="error" role="alert"></p>
+        <button type="button" id="logo-remove" hidden>Logoyu kaldır</button>
+      </section>
+
+      <section>
+        <h2>Müşteri</h2>
+        <label>Müşteri adı <input data-field="customer.name"></label>
+        <label>Müşteri e-postası <input type="email" data-field="customer.email"></label>
+        <label>Adres <textarea rows="2" data-field="customer.address"></textarea></label>
+      </section>
+
+      <section>
+        <h2>Teklif bilgileri</h2>
+        <div class="grid">
+          <label>Teklif no <input data-field="number"></label>
+          <label>Tarih <input type="date" data-field="date"></label>
+          <label>Geçerlilik (gün) <input type="number" min="1" max="365" data-field="validDays"></label>
+          <label>Para birimi
+            <select data-field="currency">
+              <option>TL</option>
+              <option>USD</option>
+              <option>EUR</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Satırlar</h2>
+        <div id="items"></div>
+        <button type="button" id="add-item">Satır ekle</button>
+      </section>
+
+      <section>
+        <h2>İndirim ve not</h2>
+        <div class="grid">
+          <label>İndirim türü
+            <select data-field="discount.type">
+              <option value="percent">Yüzde</option>
+              <option value="amount">Tutar</option>
+            </select>
+          </label>
+          <label>İndirim (KDV öncesi) <input inputmode="decimal" data-field="discount.value"></label>
+        </div>
+        <p id="discount-warning" class="error" role="status" hidden>İndirim ara toplamı aşıyor; ara toplam kadar uygulandı.</p>
+        <label>Not <textarea rows="3" data-field="note"></textarea></label>
+      </section>
+    </form>
+
+    <div id="desk" class="desk">
+      <article id="paper" class="paper" aria-label="Teklif önizlemesi">
+        <header class="paper-head">
+          <div>
+            <img id="p-logo" alt="Gönderen logosu" hidden>
+            <address id="p-sender"></address>
+          </div>
+          <div class="paper-title">
+            <h2>Fiyat teklifi</h2>
+            <p id="p-number" class="serial"></p>
+          </div>
+        </header>
+
+        <div class="paper-meta">
+          <div>
+            <h3>Sayın</h3>
+            <address id="p-customer"></address>
+          </div>
+          <dl>
+            <div><dt>Tarih</dt><dd id="p-date"></dd></div>
+            <div id="p-valid-row"><dt>Geçerlilik</dt><dd id="p-valid"></dd></div>
+          </dl>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Açıklama</th>
+              <th scope="col" class="num">Adet</th>
+              <th scope="col" class="num">Birim fiyat</th>
+              <th scope="col" class="num">KDV</th>
+              <th scope="col" class="num">Tutar</th>
+            </tr>
+          </thead>
+          <tbody id="p-items"></tbody>
+        </table>
+
+        <dl id="p-totals" class="totals"></dl>
+        <p id="p-note" class="note"></p>
+        <p class="disclaimer">Bu belge fatura yerine geçmez.</p>
+      </article>
+    </div>
+  </main>
+
+  <template id="item-template">
+    <fieldset class="item">
+      <legend></legend>
+      <label>Açıklama <input data-item="description"></label>
+      <div class="grid">
+        <label>Adet <input inputmode="decimal" data-item="quantity"></label>
+        <label>Birim
+          <select data-item="unit">
+            <option>adet</option>
+            <option>saat</option>
+            <option>gün</option>
+            <option>ay</option>
+          </select>
+        </label>
+        <label>Birim fiyat <input inputmode="decimal" data-item="price"></label>
+        <label>KDV
+          <select data-item="vat">
+            <option value="0">%0</option>
+            <option value="1">%1</option>
+            <option value="10">%10</option>
+            <option value="20">%20</option>
+          </select>
+        </label>
+      </div>
+      <div class="item-actions">
+        <button type="button" data-action="up">Yukarı taşı</button>
+        <button type="button" data-action="down">Aşağı taşı</button>
+        <button type="button" data-action="remove">Sil</button>
+      </div>
+    </fieldset>
+  </template>
+</body>
+</html>
